@@ -162,3 +162,23 @@ Registro cronológico de arquitectura, fases completadas, dependencias, decision
 - `src/utils/buildProjectAiContext.ts`
 - `src/lib/exportUtils.ts`
 - `AI_MEMORY.md`
+
+---
+
+## [2026-12-04] Fase 8 — Dashboard Interactivo (Drill-Down), Chips de Filtros e Historial del Navegador
+
+### Acciones Completadas
+- **Sincronización con Historial del Navegador (`src/utils/filterUrl.ts` y `src/App.tsx`):**
+  - Creado estado unificado `FilterState` (`q`, `status`, `category`, `priority`, `stack`, `pending`) sincronizado con `window.history.pushState` / `replaceState` y restaurado automáticamente en el evento `popstate` (botones Atrás/Adelante del navegador sin recargar la página).
+- **Tarjetas KPI Clicables (`src/components/StatsBar.tsx`):**
+  - Convertidas las 4 tarjetas (`TOTAL PROYECTOS`, `EN DESARROLLO`, `DESPLEGADAS`, `SUBTAREAS`) en botones interactivos con estado activo resaltado, hover con ligera elevación, comportamiento toggle y scroll suave hacia el tablero (`boardRef`).
+  - La tarjeta `SUBTAREAS` activa el filtro especial de proyectos con al menos una subtarea pendiente (`pendingSubtasksOnly`).
+- **Etiquetas Clicables en Tarjetas (`src/components/ProjectCard.tsx`):**
+  - Categoría y tags de Stack convertidos en botones con `e.stopPropagation()` (en Vista Tarjetas y Vista Lista) para filtrar en 1 clic con resaltado cuando están activos.
+- **Chips de Filtros Activos y Selectores (`src/components/FilterBar.tsx`):**
+  - Agregada barra de chips interactivos para quitar cada filtro activo en 1 clic (`Búsqueda`, `Estado`, `Categoría`, `Prioridad`, `Stack`, `Subtareas pendientes`) más botón discreto **"Limpiar filtros"**.
+  - Ajustados los anchos mínimos y padding de los selectores (`Prioridad: Todas`, `Estado: Todos`, `Categoría: Todas`) para evitar recortes de texto en escritorio y móvil.
+
+### Archivos Creados / Modificados
+- Creado: `src/utils/filterUrl.ts`
+- Modificados: `src/components/StatsBar.tsx`, `src/components/FilterBar.tsx`, `src/components/ProjectCard.tsx`, `src/App.tsx`, `AI_MEMORY.md`

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
@@ -12,6 +12,13 @@ import { StatsBar } from './components/StatsBar';
 import { exportProjectsToJson, exportProjectsToMarkdown } from './lib/exportUtils';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { buildAiContext, copyTextToClipboard } from './utils/buildAiContext';
+import {
+  DEFAULT_FILTERS,
+  hasAnyActiveFilter,
+  readFiltersFromUrl,
+  syncFiltersToUrl,
+  type FilterState,
+} from './utils/filterUrl';
 import {
   DEFAULT_CATEGORIES,
   PRIORITY_META,
@@ -59,11 +66,9 @@ export function App() {
   const [dataLoading, setDataLoading] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  // Filters & view state
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<ProjectStatus | 'all'>('all');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [priorityFilter, setPriorityFilter] = useState<ProjectPriority | 'all'>('all');
+  // Filters (URL-synced) & view state
+  const [filters, setFilters] = useState<FilterState>(() => readFiltersFromUrl());
+  const boardRef = useRef<HTMLDivElement | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     const saved = localStorage.getItem('bd_view_mode');
     return saved === 'list' ? 'list' : 'grid';
@@ -77,6 +82,32 @@ export function App() {
   useEffect(() => {
     localStorage.setItem('bd_view_mode', viewMode);
   }, [viewMode]);
+
+  // Restore filters on browser Back / Forward
+  useEffect(() => {
+    function handlePopState() {
+      setFilters(readFiltersFromUrl());
+    }
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const updateFilters = useCallback(
+    (updater: (prev: FilterState) => FilterState, mode: 'push' | 'replace' = 'push') => {
+      setFilters((prev) => {
+        const next = updater(prev);
+        syncFiltersToUrl(next, mode);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const scrollToBoard = useCallback(() => {
+    requestAnimationFrame(() => {
+      boardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, []);
 
   // Auth listener
   useEffect(() => {
@@ -173,12 +204,25 @@ export function App() {
   }, [projects]);
 
   const filteredProjects = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = filters.search.trim().toLowerCase();
+    const stackQuery = filters.stack.trim().toLowerCase();
     return projects
       .filter((p) => {
-        if (statusFilter !== 'all' && p.status !== statusFilter) return false;
-        if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
-        if (priorityFilter !== 'all' && p.priority !== priorityFilter) return false;
+        if (filters.status !== 'all' && p.status !== filters.status) return false;
+        if (filters.category !== 'all' && p.category !== filters.category) return false;
+        if (filters.priority !== 'all' && p.priority !== filters.priority) return false;
+        if (
+          stackQuery &&
+          !p.stack.some((tech) => tech.toLowerCase() === stackQuery)
+        ) {
+          return false;
+        }
+        if (
+          filters.pendingSubtasksOnly &&
+          !p.subtasks.some((s) => !s.is_completed)
+        ) {
+          return false;
+        }
         if (q) {
           const haystack = [
             p.name,
@@ -199,22 +243,59 @@ export function App() {
         if (prioDiff !== 0) return prioDiff;
         return b.updated_at.localeCompare(a.updated_at);
       });
-  }, [projects, search, statusFilter, categoryFilter, priorityFilter]);
+  }, [projects, filters]);
 
   const selectedProject = useMemo(
     () => projects.find((p) => p.id === selectedProjectId) ?? null,
     [projects, selectedProjectId],
   );
 
-  const hasActiveFilters = Boolean(
-    search.trim() || statusFilter !== 'all' || categoryFilter !== 'all' || priorityFilter !== 'all',
-  );
+  const hasActiveFilters = hasAnyActiveFilter(filters);
 
   function clearFilters() {
-    setSearch('');
-    setStatusFilter('all');
-    setCategoryFilter('all');
-    setPriorityFilter('all');
+    updateFilters(() => DEFAULT_FILTERS, 'push');
+  }
+
+  function handleKpiToggleStatus(target: 'in_progress' | 'deployed') {
+    updateFilters(
+      (prev) =>
+        prev.status === target && !prev.pendingSubtasksOnly
+          ? { ...prev, status: 'all' }
+          : { ...DEFAULT_FILTERS, status: target },
+      'push',
+    );
+    scrollToBoard();
+  }
+
+  function handleKpiTogglePendingSubtasks() {
+    updateFilters(
+      (prev) =>
+        prev.pendingSubtasksOnly
+          ? { ...prev, pendingSubtasksOnly: false }
+          : { ...DEFAULT_FILTERS, pendingSubtasksOnly: true },
+      'push',
+    );
+    scrollToBoard();
+  }
+
+  function handleSelectCategory(category: string) {
+    updateFilters(
+      (prev) => ({
+        ...prev,
+        category: prev.category === category ? 'all' : category,
+      }),
+      'push',
+    );
+  }
+
+  function handleSelectStack(tech: string) {
+    updateFilters(
+      (prev) => ({
+        ...prev,
+        stack: prev.stack.toLowerCase() === tech.toLowerCase() ? '' : tech,
+      }),
+      'push',
+    );
   }
 
   async function handleSignOut() {
@@ -462,7 +543,16 @@ export function App() {
           </div>
         )}
 
-        <StatsBar projects={projects} />
+        <StatsBar
+          projects={projects}
+          activeStatus={filters.status}
+          pendingSubtasksOnly={filters.pendingSubtasksOnly}
+          hasActiveFilters={hasActiveFilters}
+          onShowAll={clearFilters}
+          onToggleInProgress={() => handleKpiToggleStatus('in_progress')}
+          onToggleDeployed={() => handleKpiToggleStatus('deployed')}
+          onTogglePendingSubtasks={handleKpiTogglePendingSubtasks}
+        />
 
         {dataLoading ? (
           <div className="py-16 flex items-center justify-center gap-3 text-zinc-400 text-sm">
@@ -477,16 +567,32 @@ export function App() {
             }}
           />
         ) : (
-          <>
+          <div ref={boardRef} className="space-y-5 scroll-mt-20">
             <FilterBar
-              search={search}
-              onSearchChange={setSearch}
-              statusFilter={statusFilter}
-              onStatusChange={setStatusFilter}
-              categoryFilter={categoryFilter}
-              onCategoryChange={setCategoryFilter}
-              priorityFilter={priorityFilter}
-              onPriorityChange={setPriorityFilter}
+              search={filters.search}
+              onSearchChange={(val) =>
+                updateFilters((prev) => ({ ...prev, search: val }), 'replace')
+              }
+              statusFilter={filters.status}
+              onStatusChange={(val) =>
+                updateFilters((prev) => ({ ...prev, status: val }), 'push')
+              }
+              categoryFilter={filters.category}
+              onCategoryChange={(val) =>
+                updateFilters((prev) => ({ ...prev, category: val }), 'push')
+              }
+              priorityFilter={filters.priority}
+              onPriorityChange={(val) =>
+                updateFilters((prev) => ({ ...prev, priority: val }), 'push')
+              }
+              stackFilter={filters.stack}
+              onClearStack={() =>
+                updateFilters((prev) => ({ ...prev, stack: '' }), 'push')
+              }
+              pendingSubtasksOnly={filters.pendingSubtasksOnly}
+              onClearPendingSubtasks={() =>
+                updateFilters((prev) => ({ ...prev, pendingSubtasksOnly: false }), 'push')
+              }
               categories={categories}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
@@ -512,6 +618,8 @@ export function App() {
                     key={project.id}
                     project={project}
                     viewMode="grid"
+                    activeCategory={filters.category}
+                    activeStack={filters.stack}
                     onOpenDetail={(p) => setSelectedProjectId(p.id)}
                     onEdit={(p) => {
                       setEditingProject(p);
@@ -520,6 +628,8 @@ export function App() {
                     onDelete={handleDeleteProject}
                     onCycleStatus={handleCycleStatus}
                     onCyclePriority={handleCyclePriority}
+                    onSelectCategory={handleSelectCategory}
+                    onSelectStack={handleSelectStack}
                   />
                 ))}
               </section>
@@ -530,6 +640,8 @@ export function App() {
                     key={project.id}
                     project={project}
                     viewMode="list"
+                    activeCategory={filters.category}
+                    activeStack={filters.stack}
                     onOpenDetail={(p) => setSelectedProjectId(p.id)}
                     onEdit={(p) => {
                       setEditingProject(p);
@@ -538,11 +650,13 @@ export function App() {
                     onDelete={handleDeleteProject}
                     onCycleStatus={handleCycleStatus}
                     onCyclePriority={handleCyclePriority}
+                    onSelectCategory={handleSelectCategory}
+                    onSelectStack={handleSelectStack}
                   />
                 ))}
               </section>
             )}
-          </>
+          </div>
         )}
       </main>
 

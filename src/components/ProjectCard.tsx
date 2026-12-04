@@ -20,11 +20,15 @@ import type { ViewMode } from './FilterBar';
 interface ProjectCardProps {
   project: Project;
   viewMode: ViewMode;
+  activeCategory: string;
+  activeStack: string;
   onOpenDetail: (project: Project) => void;
   onEdit: (project: Project) => void;
   onDelete: (project: Project) => void;
   onCycleStatus: (project: Project) => void;
   onCyclePriority: (project: Project) => void;
+  onSelectCategory: (category: string) => void;
+  onSelectStack: (tech: string) => void;
 }
 
 function QuickLinks({ project, compact = false }: { project: Project; compact?: boolean }) {
@@ -109,11 +113,15 @@ function QuickLinks({ project, compact = false }: { project: Project; compact?: 
 export function ProjectCard({
   project,
   viewMode,
+  activeCategory,
+  activeStack,
   onOpenDetail,
   onEdit,
   onDelete,
   onCycleStatus,
   onCyclePriority,
+  onSelectCategory,
+  onSelectStack,
 }: ProjectCardProps) {
   const statusInfo = STATUS_META[project.status];
   const priorityInfo = PRIORITY_META[project.priority];
@@ -177,22 +185,47 @@ export function ProjectCard({
             </h3>
             {statusButton}
             {priorityButton}
-            <span className="text-[11px] text-zinc-400 bg-white/[0.03] border border-white/10 px-2 py-0.5 rounded-md">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectCategory(project.category);
+              }}
+              title={`Filtrar por categoría: ${project.category}`}
+              className={`text-[11px] px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
+                activeCategory === project.category
+                  ? 'bg-violet-500/20 border-violet-400/60 text-violet-200'
+                  : 'text-zinc-400 bg-white/[0.03] border-white/10 hover:border-violet-400/50 hover:text-violet-200'
+              }`}
+            >
               {project.category}
-            </span>
+            </button>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap text-xs text-zinc-400">
             {project.stack.length > 0 && (
               <div className="flex items-center gap-1 flex-wrap">
-                {project.stack.slice(0, 4).map((tech) => (
-                  <span
-                    key={tech}
-                    className="px-1.5 py-0.5 rounded bg-violet-500/10 border border-violet-500/20 text-violet-300 font-mono text-[11px]"
-                  >
-                    {tech}
-                  </span>
-                ))}
+                {project.stack.slice(0, 4).map((tech) => {
+                  const isStackActive = activeStack.toLowerCase() === tech.toLowerCase();
+                  return (
+                    <button
+                      key={tech}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectStack(tech);
+                      }}
+                      title={`Filtrar por tecnología: ${tech}`}
+                      className={`px-1.5 py-0.5 rounded border font-mono text-[11px] transition-colors cursor-pointer ${
+                        isStackActive
+                          ? 'bg-sky-500/20 border-sky-400/70 text-sky-200'
+                          : 'bg-violet-500/10 border-violet-500/20 text-violet-300 hover:border-violet-400/60 hover:bg-violet-500/20'
+                      }`}
+                    >
+                      {tech}
+                    </button>
+                  );
+                })}
                 {project.stack.length > 4 && (
                   <span className="text-[11px] text-zinc-500">+{project.stack.length - 4}</span>
                 )}
@@ -300,9 +333,21 @@ export function ProjectCard({
 
         {/* Title & Category */}
         <div>
-          <p className="text-[11px] uppercase tracking-wider font-semibold text-violet-400/90 mb-1">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectCategory(project.category);
+            }}
+            title={`Filtrar por categoría: ${project.category}`}
+            className={`text-[11px] uppercase tracking-wider font-semibold mb-1 inline-flex items-center rounded transition-colors cursor-pointer ${
+              activeCategory === project.category
+                ? 'text-violet-200 underline underline-offset-4 decoration-violet-400'
+                : 'text-violet-400/90 hover:text-violet-300 hover:underline underline-offset-4'
+            }`}
+          >
             {project.category}
-          </p>
+          </button>
           <h3 className="text-base sm:text-lg font-bold text-zinc-100 group-hover:text-white transition-colors leading-snug">
             {project.name}
           </h3>
@@ -318,14 +363,27 @@ export function ProjectCard({
         {/* Stack */}
         {project.stack.length > 0 && (
           <div className="flex items-center gap-1.5 flex-wrap">
-            {project.stack.slice(0, 5).map((tech) => (
-              <span
-                key={tech}
-                className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-zinc-300 font-mono text-[11px]"
-              >
-                {tech}
-              </span>
-            ))}
+            {project.stack.slice(0, 5).map((tech) => {
+              const isStackActive = activeStack.toLowerCase() === tech.toLowerCase();
+              return (
+                <button
+                  key={tech}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectStack(tech);
+                  }}
+                  title={`Filtrar por tecnología: ${tech}`}
+                  className={`px-2 py-0.5 rounded-md border font-mono text-[11px] transition-colors cursor-pointer ${
+                    isStackActive
+                      ? 'bg-sky-500/20 border-sky-400/70 text-sky-200'
+                      : 'bg-white/[0.04] border-white/10 text-zinc-300 hover:border-violet-400/60 hover:bg-violet-500/15 hover:text-violet-200'
+                  }`}
+                >
+                  {tech}
+                </button>
+              );
+            })}
             {project.stack.length > 5 && (
               <span className="text-[11px] text-zinc-500">+{project.stack.length - 5}</span>
             )}
