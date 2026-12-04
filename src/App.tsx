@@ -14,6 +14,8 @@ import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
   DEFAULT_CATEGORIES,
   PRIORITY_META,
+  getNextPriority,
+  getNextStatus,
   type Project,
   type ProjectFormValues,
   type ProjectPriority,
@@ -268,12 +270,43 @@ export function App() {
   }
 
   async function handleStatusChange(projectId: string, status: ProjectStatus) {
+    const previous = projects.find((p) => p.id === projectId)?.status;
+    if (!previous || previous === status) return;
+
+    setErrorBanner(null);
     setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, status } : p)));
+
     const { error } = await supabase.from('projects').update({ status }).eq('id', projectId);
     if (error) {
-      setErrorBanner(error.message);
-      fetchProjects(false);
+      setProjects((prev) =>
+        prev.map((p) => (p.id === projectId ? { ...p, status: previous } : p)),
+      );
+      setErrorBanner(getErrorMessage(error, 'No se pudo actualizar el estado.'));
     }
+  }
+
+  async function handlePriorityChange(projectId: string, priority: ProjectPriority) {
+    const previous = projects.find((p) => p.id === projectId)?.priority;
+    if (!previous || previous === priority) return;
+
+    setErrorBanner(null);
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, priority } : p)));
+
+    const { error } = await supabase.from('projects').update({ priority }).eq('id', projectId);
+    if (error) {
+      setProjects((prev) =>
+        prev.map((p) => (p.id === projectId ? { ...p, priority: previous } : p)),
+      );
+      setErrorBanner(getErrorMessage(error, 'No se pudo actualizar la prioridad.'));
+    }
+  }
+
+  function handleCycleStatus(project: Project) {
+    void handleStatusChange(project.id, getNextStatus(project.status));
+  }
+
+  function handleCyclePriority(project: Project) {
+    void handlePriorityChange(project.id, getNextPriority(project.priority));
   }
 
   async function handleSaveNotes(projectId: string, notes_prompt: string) {
@@ -378,7 +411,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
+    <div className="min-h-screen bg-[#09090b] bd-surface text-zinc-100 flex flex-col">
       <Header
         userEmail={session.user.email ?? 'Usuario'}
         projectCount={projects.length}
@@ -465,6 +498,8 @@ export function App() {
                       setFormModalOpen(true);
                     }}
                     onDelete={handleDeleteProject}
+                    onCycleStatus={handleCycleStatus}
+                    onCyclePriority={handleCyclePriority}
                   />
                 ))}
               </section>
@@ -481,6 +516,8 @@ export function App() {
                       setFormModalOpen(true);
                     }}
                     onDelete={handleDeleteProject}
+                    onCycleStatus={handleCycleStatus}
+                    onCyclePriority={handleCyclePriority}
                   />
                 ))}
               </section>
@@ -500,6 +537,7 @@ export function App() {
           }}
           onDeleteProject={handleDeleteProject}
           onStatusChange={handleStatusChange}
+          onPriorityChange={handlePriorityChange}
           onSaveNotes={handleSaveNotes}
           onAddSubtask={handleAddSubtask}
           onToggleSubtask={handleToggleSubtask}

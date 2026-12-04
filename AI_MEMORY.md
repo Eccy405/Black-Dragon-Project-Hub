@@ -78,3 +78,29 @@ Registro cronológico de arquitectura, fases completadas, dependencias, decision
 
 ### Verificación
 - `npm run build` (`tsc && vite build`) ejecutado sin errores ni variables sin usar.
+
+---
+
+## [2026-12-04] Fase 4 — Mejora Visual Black Dragon Pro e Interacción en 1 Clic
+
+### Acciones Completadas
+- **Cambio de Estado y Prioridad en 1 clic desde el tablero:**
+  - Agregados helpers `STATUS_ORDER`, `PRIORITY_ORDER`, `getNextStatus` y `getNextPriority` en `src/types/database.ts`, además de paletas diferenciadas por estado (gris/violeta, azul cielo, púrpura vibrante, esmeralda) y prioridad (cian, ámbar, rosa neón).
+  - En `src/components/ProjectCard.tsx` (vista Tarjetas y vista Lista), los badges de Estado y Prioridad son ahora botones interactivos reales con `e.stopPropagation()`, icono discreto de ciclo (`RefreshCw`), `cursor-pointer`, tooltips informativos y feedback táctil (`active:scale-95`).
+  - En `src/App.tsx`, implementadas actualizaciones optimistas (`handleStatusChange`, `handlePriorityChange`, `handleCycleStatus`, `handleCyclePriority`) con reversión automática y aviso en caso de error de Supabase, actualizando al instante los contadores de `StatsBar.tsx`.
+- **Estética Black Dragon Pro:**
+  - Actualizado `src/index.css` y `src/components/StatsBar.tsx` con fondo radial sutil (`.bd-surface`), tarjetas con degradado oscuro y bordes `border-white/10`, hover con brillo violeta y línea de acento superior/lateral dinámica según el estado de cada proyecto.
+  - Barra de progreso con degradado violeta-fucsia que cambia a verde esmeralda al completar el 100%.
+  - Enlaces inteligentes (GitHub / Live / Gemini) con contraste claro entre activos y vacíos (`opacity-35`).
+- **Rediseño del Modal de Detalle (`src/components/ProjectDetailModal.tsx`):**
+  - Reemplazado el `<select>` nativo de Estado y la etiqueta fija de Prioridad por controles segmentados (pill buttons) de 1 clic.
+  - Mejorado el estilo de subtareas completadas (`CheckCircle2` esmeralda + tachado sutil) y feedback visual (`¡Copiado!` / `Guardado`) en el editor de Prompt Base.
+
+### Archivos Modificados
+- `src/types/database.ts`
+- `src/index.css`
+- `src/components/StatsBar.tsx`
+- `src/components/ProjectCard.tsx`
+- `src/components/ProjectDetailModal.tsx`
+- `src/App.tsx`
+- `AI_MEMORY.md`
