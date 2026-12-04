@@ -119,3 +119,16 @@ Registro cronológico de arquitectura, fases completadas, dependencias, decision
 ### Archivos Creados / Modificados
 - Creado: `src/utils/buildAiContext.ts`
 - Modificados: `src/components/Header.tsx`, `src/App.tsx`, `AI_MEMORY.md`
+
+---
+
+## [2026-12-04] Fase 6 — Botón "Copiar para IA" en Modal de Detalle de Proyecto
+
+### Acciones Completadas
+- Creado `src/utils/buildProjectAiContext.ts` con la función `buildProjectAiContext(project, currentNotes)` que genera la ficha técnica completa del proyecto en Markdown (categoría, estado, prioridad, stack, progreso de subtareas, enlaces guardados, checklist `[x]`/`[ ]` y el contenido actual del editor de notas incluso sin guardar) lista para pegar en Gemini o Antigravity.
+- Agregado el botón **"Copiar para IA"** en `src/components/ProjectDetailModal.tsx` junto a **"Copiar prompt"** y **"Guardar notas"**, diferenciado con estilo Black Dragon (`border-violet-500/50`, `bg-violet-500/15`, icono `Sparkles`) y feedback temporal **"¡Contexto copiado!"** durante 2 segundos.
+- Unificado el copiado al portapapeles en el modal reutilizando `copyTextToClipboard` (con `navigator.clipboard.writeText()` + fallback seguro por `textarea` temporal).
+
+### Archivos Creados / Modificados
+- Creado: `src/utils/buildProjectAiContext.ts`
+- Modificados: `src/components/ProjectDetailModal.tsx`, `AI_MEMORY.md`

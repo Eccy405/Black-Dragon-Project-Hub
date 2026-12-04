@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -24,6 +24,8 @@ import {
   type ProjectStatus,
   type Subtask,
 } from '../types/database';
+import { copyTextToClipboard } from '../utils/buildAiContext';
+import { buildProjectAiContext } from '../utils/buildProjectAiContext';
 
 interface ProjectDetailModalProps {
   project: Project;
@@ -56,6 +58,16 @@ export function ProjectDetailModal({
   const [savingNotes, setSavingNotes] = useState(false);
   const [savedNotesFeedback, setSavedNotesFeedback] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedProjectAi, setCopiedProjectAi] = useState(false);
+  const aiCopyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (aiCopyTimerRef.current !== null) {
+        window.clearTimeout(aiCopyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setNotes(project.notes_prompt);
@@ -102,20 +114,25 @@ export function ProjectDetailModal({
 
   async function handleCopyPrompt() {
     if (!notes.trim()) return;
-    try {
-      await navigator.clipboard.writeText(notes);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      const textarea = document.createElement('textarea');
-      textarea.value = notes;
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
+    const ok = await copyTextToClipboard(notes);
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     }
+  }
+
+  async function handleCopyProjectForAi() {
+    const context = buildProjectAiContext(project, notes);
+    const ok = await copyTextToClipboard(context);
+    if (!ok) return;
+
+    setCopiedProjectAi(true);
+    if (aiCopyTimerRef.current !== null) {
+      window.clearTimeout(aiCopyTimerRef.current);
+    }
+    aiCopyTimerRef.current = window.setTimeout(() => {
+      setCopiedProjectAi(false);
+    }, 2000);
   }
 
   return (
@@ -416,7 +433,30 @@ export function ProjectDetailModal({
                 <Sparkles className="w-4 h-4 text-fuchsia-400" />
                 Notas / Prompt Base
               </h3>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleCopyProjectForAi}
+                  title="Copiar ficha completa del proyecto, subtareas y notas listo para Gemini o Antigravity"
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-medium px-3 py-1.5 transition-all active:scale-95 ${
+                    copiedProjectAi
+                      ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                      : 'bg-violet-500/15 hover:bg-violet-500/25 border-violet-500/50 hover:border-violet-400 text-violet-100'
+                  }`}
+                >
+                  {copiedProjectAi ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-300" />
+                      <span>¡Contexto copiado!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5 text-violet-300" />
+                      <span>Copiar para IA</span>
+                    </>
+                  )}
+                </button>
+
                 <button
                   type="button"
                   onClick={handleCopyPrompt}
