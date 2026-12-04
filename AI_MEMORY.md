@@ -52,3 +52,11 @@ Registro cronológico de arquitectura, fases completadas, dependencias, decision
 ### Pendientes para el Usuario
 - Ejecutar `supabase/schema.sql` en el SQL Editor de su proyecto Supabase.
 - Crear `.env.local` (o configurar variables en Vercel / Cloudflare Pages) con `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
+
+---
+
+## [2026-12-04] Fase 2.1 — Mejora en diagnóstico de errores de Supabase PostgREST
+
+### Acciones Completadas
+- Agregada función `getErrorMessage` en `src/App.tsx` (y extracción de `message` en `src/components/ProjectFormModal.tsx`) porque los objetos `PostgrestError` de Supabase no heredan de `Error` (`err instanceof Error` devolvía `false` y mostraba el mensaje genérico `"Error al cargar proyectos."`).
+- Ahora el banner muestra el código, mensaje, detalles y sugerencia exacta devuelta por Supabase/PostgREST.

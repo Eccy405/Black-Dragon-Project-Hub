@@ -22,6 +22,18 @@ import {
   type Subtask,
 } from './types/database';
 
+function getErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (typeof err === 'object' && err !== null && 'message' in err) {
+    const e = err as { message?: string; details?: string; hint?: string; code?: string };
+    const parts = [e.message, e.details, e.hint].filter(Boolean);
+    if (parts.length > 0) {
+      return e.code ? `[${e.code}] ${parts.join(' — ')}` : parts.join(' — ');
+    }
+  }
+  return fallback;
+}
+
 function normalizeProject(raw: Project): Project {
   const subtasks = Array.isArray(raw.subtasks)
     ? [...raw.subtasks].sort(
@@ -110,8 +122,7 @@ export function App() {
       const normalized = ((data ?? []) as Project[]).map(normalizeProject);
       setProjects(normalized);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Error al cargar proyectos.';
-      setErrorBanner(msg);
+      setErrorBanner(getErrorMessage(err, 'Error al cargar proyectos.'));
     } finally {
       if (showSpinner) setDataLoading(false);
     }
@@ -409,8 +420,7 @@ export function App() {
 
       await fetchProjects(false);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Error al cargar el Backlog Inicial.';
-      setErrorBanner(msg);
+      setErrorBanner(getErrorMessage(err, 'Error al cargar el Backlog Inicial.'));
     } finally {
       setLoadingBacklog(false);
     }

@@ -66,7 +66,13 @@ export function ProjectFormModal({ initialProject, onClose, onSubmit }: ProjectF
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo guardar el proyecto.');
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err
+            ? String((err as { message?: unknown }).message)
+            : 'No se pudo guardar el proyecto.';
+      setError(msg);
     } finally {
       setSubmitting(false);
     }
