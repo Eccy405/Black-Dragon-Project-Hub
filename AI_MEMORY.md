@@ -1,0 +1,54 @@
+# AI_MEMORY — Black Dragon Project Hub
+
+Registro cronológico de arquitectura, fases completadas, dependencias, decisiones técnicas y pendientes del proyecto.
+
+---
+
+## [2026-12-04] Fase 1 — Inicialización, Arquitectura Base y Esquema SQL
+
+### Acciones Completadas
+- Inicializado repositorio Git local en rama `main` vinculado al remoto `https://github.com/Eccy405/Black-Dragon-Project-Hub.git`.
+- Creado `.gitignore` excluyendo `.env`, `.env.local`, `node_modules/`, `dist/` y archivos temporales.
+- Creado `.env.example` con las variables vacías `VITE_SUPABASE_URL=` y `VITE_SUPABASE_ANON_KEY=`.
+- Configurado proyecto **React 18 + TypeScript + Vite 5 + Tailwind CSS 3 + `@supabase/supabase-js` + `lucide-react`**.
+- Creado `supabase/schema.sql` con:
+  - Tabla `projects` (`id`, `user_id`, `name`, `category`, `status`, `priority`, `stack`, `github_url`, `live_url`, `gemini_chat_url`, `notes_prompt`, `created_at`, `updated_at`) + trigger automático de `updated_at`.
+  - Tabla `subtasks` (`id`, `project_id` FK con `ON DELETE CASCADE`, `user_id`, `title`, `is_completed`, `position`, `created_at`).
+  - Políticas RLS estrictas (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) restringidas a `auth.uid() = user_id` en ambas tablas (incluyendo verificación de propiedad del proyecto al insertar subtareas).
+  - Publicación idempotente de `projects` y `subtasks` en `supabase_realtime`.
+- Creado `README.md` profesional con arquitectura, guía de Supabase y despliegue en Vercel / Cloudflare Pages.
+
+### Decisiones Técnicas
+- **Tailwind CSS v3.4:** Seleccionado por su estabilidad en Windows, bajo peso y compatibilidad directa con PostCSS/Vite sin dependencias nativas frágiles.
+- **Paleta Black Dragon:** `#09090b` (obsidian), `#121218` (carbon), `#272734` (bordes sutiles), `#8b5cf6` / `#a855f7` (acentos violeta/púrpura).
+- **Sin librerías pesadas de animación:** Transiciones CSS nativas de Tailwind para rendimiento fluido en móvil y escritorio 4K.
+
+### Pendientes Inmediatos
+- Implementar cliente Supabase, tipos TypeScript y utilidades de exportación JSON/Markdown.
+- Construir pantalla de autenticación, tablero dual (Tarjetas/Lista), modal de detalle con subtareas y editor de Prompt Base, carga de Backlog Inicial y filtros.
+- Verificar compilación (`npm run build`) y realizar primer commit/push.
+
+---
+
+## [2026-12-04] Fase 2 — Implementación Completa del Frontend, Sincronización Realtime y Build Verificado
+
+### Acciones Completadas
+- Implementado cliente Supabase (`src/lib/supabase.ts`) con detección segura de variables de entorno (`isSupabaseConfigured`) y manejo de sesión persistente.
+- Implementada pantalla de autenticación (`src/components/AuthScreen.tsx`) con inicio de sesión y registro por correo/contraseña en estética Black Dragon, además de guía de configuración si faltan las variables de entorno.
+- Implementado tablero completo en `src/App.tsx` con:
+  - Barra superior (`Header.tsx`) con acceso a exportación JSON/Markdown, creación de proyectos y cierre de sesión.
+  - Resumen superior (`StatsBar.tsx`) con contadores de Total, En Desarrollo, Desplegadas y % global de subtareas.
+  - Filtros combinables (`FilterBar.tsx`) por texto, estado, categoría, prioridad y selector de Vista Tarjetas / Vista Lista persistido en `localStorage`.
+  - Tarjetas y filas (`ProjectCard.tsx`) con accesos directos a **GitHub**, **App Desplegada** y **Chat de Gemini** (`gemini_chat_url`), stack y progreso de subtareas.
+  - Modal de detalle (`ProjectDetailModal.tsx`) con checklist de subtareas (crear, marcar, eliminar), barra de progreso automática (`% completado`), cambio rápido de estado y editor de **Notas / Prompt Base** con botón **"Copiar prompt"**.
+  - Modal CRUD (`ProjectFormModal.tsx`) para crear y editar proyectos.
+  - Estado vacío (`EmptyBacklogState.tsx`) con botón **"Cargar Backlog Inicial"** que inserta las 7 ideas iniciales y sus subtareas base en Supabase (`src/data/initialBacklog.ts`).
+  - Exportación bajo demanda a JSON y Markdown (`src/lib/exportUtils.ts`).
+  - Suscripción a **Supabase Realtime** (`postgres_changes`) en `projects` y `subtasks` filtrada por `user_id`.
+
+### Verificación
+- `npm run build` (`tsc && vite build`) ejecutado sin errores ni advertencias (`dist/` generado en 2.91s; sin necesidad de `@rollup/wasm-node` ya que Rollup compiló de forma nativa en Windows).
+
+### Pendientes para el Usuario
+- Ejecutar `supabase/schema.sql` en el SQL Editor de su proyecto Supabase.
+- Crear `.env.local` (o configurar variables en Vercel / Cloudflare Pages) con `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.

@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: #09090b;
+    color: #f4f4f5;
+  }
+
+  /* Subtle dark scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #09090b;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #272734;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3f3f52;
+  }
+}
+
+@layer components {
+  .bd-card {
+    @apply bg-[#121218] border border-[#272734] rounded-xl transition-colors duration-150;
+  }
+
+  .bd-card-hover {
+    @apply hover:border-violet-500/50 hover:bg-[#15151e];
+  }
+
+  .bd-input {
+    @apply w-full bg-[#09090b] border border-[#272734] rounded-lg px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/40 transition-colors;
+  }
+
+  .bd-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-violet-600 hover:bg-violet-500 active:bg-violet-700 text-white font-medium text-sm px-4 py-2.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .bd-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-[#181822] hover:bg-[#222230] border border-[#272734] hover:border-zinc-600 text-zinc-200 font-medium text-sm px-3.5 py-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .bd-btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/5 text-sm px-2.5 py-1.5 transition-colors;
+  }
+}

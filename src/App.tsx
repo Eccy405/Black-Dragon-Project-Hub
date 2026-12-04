@@ -1,0 +1,581 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
+import { AuthScreen } from './components/AuthScreen';
+import { EmptyBacklogState } from './components/EmptyBacklogState';
+import { FilterBar, type ViewMode } from './components/FilterBar';
+import { Header } from './components/Header';
+import { ProjectCard } from './components/ProjectCard';
+import { ProjectDetailModal } from './components/ProjectDetailModal';
+import { ProjectFormModal } from './components/ProjectFormModal';
+import { StatsBar } from './components/StatsBar';
+import { INITIAL_BACKLOG } from './data/initialBacklog';
+import { exportProjectsToJson, exportProjectsToMarkdown } from './lib/exportUtils';
+import { isSupabaseConfigured, supabase } from './lib/supabase';
+import {
+  DEFAULT_CATEGORIES,
+  PRIORITY_META,
+  type Project,
+  type ProjectFormValues,
+  type ProjectPriority,
+  type ProjectStatus,
+  type Subtask,
+} from './types/database';
+
+function normalizeProject(raw: Project): Project {
+  const subtasks = Array.isArray(raw.subtasks)
+    ? [...raw.subtasks].sort(
+        (a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at),
+      )
+    : [];
+  return {
+    ...raw,
+    stack: Array.isArray(raw.stack) ? raw.stack : [],
+    notes_prompt: raw.notes_prompt ?? '',
+    subtasks,
+  };
+}
+
+export function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [loadingBacklog, setLoadingBacklog] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  // Filters & view state
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<ProjectStatus | 'all'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [priorityFilter, setPriorityFilter] = useState<ProjectPriority | 'all'>('all');
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    const saved = localStorage.getItem('bd_view_mode');
+    return saved === 'list' ? 'list' : 'grid';
+  });
+
+  // Modals
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [formModalOpen, setFormModalOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem('bd_view_mode', viewMode);
+  }, [viewMode]);
+
+  // Auth listener
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let mounted = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (mounted) {
+        setSession(data.session ?? null);
+        setAuthLoading(false);
+      }
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (mounted) {
+        setSession(nextSession ?? null);
+        setAuthLoading(false);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const fetchProjects = useCallback(async (showSpinner = false) => {
+    if (!session?.user) return;
+    if (showSpinner) setDataLoading(true);
+    setErrorBanner(null);
+
+    try {
+      const { data, error } = await supabase
+        .from('projects')
+        .select('*, subtasks(*)')
+        .order('updated_at', { ascending: false });
+
+      if (error) throw error;
+      const normalized = ((data ?? []) as Project[]).map(normalizeProject);
+      setProjects(normalized);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error al cargar proyectos.';
+      setErrorBanner(msg);
+    } finally {
+      if (showSpinner) setDataLoading(false);
+    }
+  }, [session?.user]);
+
+  // Fetch initial data & subscribe to Supabase Realtime
+  useEffect(() => {
+    if (!session?.user) {
+      setProjects([]);
+      setSelectedProjectId(null);
+      return;
+    }
+
+    fetchProjects(true);
+
+    const userId = session.user.id;
+    const channel = supabase
+      .channel(`bd-hub-sync-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'projects', filter: `user_id=eq.${userId}` },
+        () => {
+          fetchProjects(false);
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'subtasks', filter: `user_id=eq.${userId}` },
+        () => {
+          fetchProjects(false);
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [session?.user, fetchProjects]);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>(DEFAULT_CATEGORIES);
+    projects.forEach((p) => {
+      if (p.category) set.add(p.category);
+    });
+    return Array.from(set);
+  }, [projects]);
+
+  const filteredProjects = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return projects
+      .filter((p) => {
+        if (statusFilter !== 'all' && p.status !== statusFilter) return false;
+        if (categoryFilter !== 'all' && p.category !== categoryFilter) return false;
+        if (priorityFilter !== 'all' && p.priority !== priorityFilter) return false;
+        if (q) {
+          const haystack = [
+            p.name,
+            p.category,
+            p.notes_prompt,
+            ...p.stack,
+            ...p.subtasks.map((s) => s.title),
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const prioDiff = PRIORITY_META[a.priority].order - PRIORITY_META[b.priority].order;
+        if (prioDiff !== 0) return prioDiff;
+        return b.updated_at.localeCompare(a.updated_at);
+      });
+  }, [projects, search, statusFilter, categoryFilter, priorityFilter]);
+
+  const selectedProject = useMemo(
+    () => projects.find((p) => p.id === selectedProjectId) ?? null,
+    [projects, selectedProjectId],
+  );
+
+  const hasActiveFilters = Boolean(
+    search.trim() || statusFilter !== 'all' || categoryFilter !== 'all' || priorityFilter !== 'all',
+  );
+
+  function clearFilters() {
+    setSearch('');
+    setStatusFilter('all');
+    setCategoryFilter('all');
+    setPriorityFilter('all');
+  }
+
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+  }
+
+  async function handleSaveProject(values: ProjectFormValues) {
+    if (!session?.user) return;
+    setErrorBanner(null);
+
+    const payload = {
+      name: values.name,
+      category: values.category,
+      status: values.status,
+      priority: values.priority,
+      stack: values.stack,
+      github_url: values.github_url || null,
+      live_url: values.live_url || null,
+      gemini_chat_url: values.gemini_chat_url || null,
+      notes_prompt: values.notes_prompt,
+    };
+
+    if (editingProject) {
+      const { error } = await supabase
+        .from('projects')
+        .update(payload)
+        .eq('id', editingProject.id);
+      if (error) throw error;
+    } else {
+      const { error } = await supabase.from('projects').insert({
+        ...payload,
+        user_id: session.user.id,
+      });
+      if (error) throw error;
+    }
+
+    await fetchProjects(false);
+  }
+
+  async function handleDeleteProject(project: Project) {
+    const confirmed = window.confirm(
+      `¿Eliminar "${project.name}" y todas sus subtareas? Esta acción no se puede deshacer.`,
+    );
+    if (!confirmed) return;
+
+    setErrorBanner(null);
+    const { error } = await supabase.from('projects').delete().eq('id', project.id);
+    if (error) {
+      setErrorBanner(error.message);
+      return;
+    }
+    if (selectedProjectId === project.id) {
+      setSelectedProjectId(null);
+    }
+    setProjects((prev) => prev.filter((p) => p.id !== project.id));
+  }
+
+  async function handleStatusChange(projectId: string, status: ProjectStatus) {
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, status } : p)));
+    const { error } = await supabase.from('projects').update({ status }).eq('id', projectId);
+    if (error) {
+      setErrorBanner(error.message);
+      fetchProjects(false);
+    }
+  }
+
+  async function handleSaveNotes(projectId: string, notes_prompt: string) {
+    const { error } = await supabase
+      .from('projects')
+      .update({ notes_prompt })
+      .eq('id', projectId);
+    if (error) {
+      setErrorBanner(error.message);
+      return;
+    }
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, notes_prompt } : p)));
+  }
+
+  async function handleAddSubtask(projectId: string, title: string) {
+    if (!session?.user) return;
+    const target = projects.find((p) => p.id === projectId);
+    const nextPosition = target ? target.subtasks.length : 0;
+
+    const { data, error } = await supabase
+      .from('subtasks')
+      .insert({
+        project_id: projectId,
+        user_id: session.user.id,
+        title,
+        is_completed: false,
+        position: nextPosition,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      setErrorBanner(error.message);
+      return;
+    }
+
+    if (data) {
+      const created = data as Subtask;
+      setProjects((prev) =>
+        prev.map((p) =>
+          p.id === projectId ? { ...p, subtasks: [...p.subtasks, created] } : p,
+        ),
+      );
+    }
+  }
+
+  async function handleToggleSubtask(subtask: Subtask) {
+    const nextCompleted = !subtask.is_completed;
+    setProjects((prev) =>
+      prev.map((p) =>
+        p.id === subtask.project_id
+          ? {
+              ...p,
+              subtasks: p.subtasks.map((s) =>
+                s.id === subtask.id ? { ...s, is_completed: nextCompleted } : s,
+              ),
+            }
+          : p,
+      ),
+    );
+
+    const { error } = await supabase
+      .from('subtasks')
+      .update({ is_completed: nextCompleted })
+      .eq('id', subtask.id);
+
+    if (error) {
+      setErrorBanner(error.message);
+      fetchProjects(false);
+    }
+  }
+
+  async function handleDeleteSubtask(subtask: Subtask) {
+    setProjects((prev) =>
+      prev.map((p) =>
+        p.id === subtask.project_id
+          ? { ...p, subtasks: p.subtasks.filter((s) => s.id !== subtask.id) }
+          : p,
+      ),
+    );
+
+    const { error } = await supabase.from('subtasks').delete().eq('id', subtask.id);
+    if (error) {
+      setErrorBanner(error.message);
+      fetchProjects(false);
+    }
+  }
+
+  async function handleLoadInitialBacklog() {
+    if (!session?.user) return;
+    setLoadingBacklog(true);
+    setErrorBanner(null);
+
+    try {
+      const userId = session.user.id;
+      const rows = INITIAL_BACKLOG.map((item) => ({
+        user_id: userId,
+        name: item.name,
+        category: item.category,
+        status: item.status,
+        priority: item.priority,
+        stack: item.stack,
+        notes_prompt: item.notes_prompt,
+      }));
+
+      const { data: insertedProjects, error: projError } = await supabase
+        .from('projects')
+        .insert(rows)
+        .select('id, name');
+
+      if (projError) throw projError;
+
+      if (insertedProjects && insertedProjects.length > 0) {
+        const subtaskRows: Array<{
+          project_id: string;
+          user_id: string;
+          title: string;
+          is_completed: boolean;
+          position: number;
+        }> = [];
+
+        for (const inserted of insertedProjects) {
+          const seed = INITIAL_BACKLOG.find((b) => b.name === inserted.name);
+          if (seed) {
+            seed.subtasks.forEach((title, idx) => {
+              subtaskRows.push({
+                project_id: inserted.id,
+                user_id: userId,
+                title,
+                is_completed: false,
+                position: idx,
+              });
+            });
+          }
+        }
+
+        if (subtaskRows.length > 0) {
+          const { error: subError } = await supabase.from('subtasks').insert(subtaskRows);
+          if (subError) throw subError;
+        }
+      }
+
+      await fetchProjects(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error al cargar el Backlog Inicial.';
+      setErrorBanner(msg);
+    } finally {
+      setLoadingBacklog(false);
+    }
+  }
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#09090b] flex items-center justify-center">
+        <div className="flex items-center gap-3 text-zinc-400 text-sm">
+          <Loader2 className="w-5 h-5 animate-spin text-violet-500" />
+          <span>Conectando con Black Dragon Hub...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isSupabaseConfigured || !session) {
+    return <AuthScreen />;
+  }
+
+  return (
+    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col">
+      <Header
+        userEmail={session.user.email ?? 'Usuario'}
+        projectCount={projects.length}
+        onNewProject={() => {
+          setEditingProject(null);
+          setFormModalOpen(true);
+        }}
+        onExportJson={() => exportProjectsToJson(projects)}
+        onExportMarkdown={() => exportProjectsToMarkdown(projects)}
+        onSignOut={handleSignOut}
+      />
+
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
+        {errorBanner && (
+          <div className="p-3.5 rounded-xl bg-rose-950/60 border border-rose-500/40 flex items-center justify-between gap-3 text-xs sm:text-sm text-rose-200">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span className="break-words">{errorBanner}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => fetchProjects(true)}
+              className="bd-btn-secondary px-2.5 py-1 text-xs shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Reintentar
+            </button>
+          </div>
+        )}
+
+        <StatsBar projects={projects} />
+
+        {dataLoading ? (
+          <div className="py-16 flex items-center justify-center gap-3 text-zinc-400 text-sm">
+            <Loader2 className="w-5 h-5 animate-spin text-violet-500" />
+            <span>Sincronizando proyectos...</span>
+          </div>
+        ) : projects.length === 0 ? (
+          <EmptyBacklogState
+            loadingBacklog={loadingBacklog}
+            onLoadInitialBacklog={handleLoadInitialBacklog}
+            onCreateManual={() => {
+              setEditingProject(null);
+              setFormModalOpen(true);
+            }}
+          />
+        ) : (
+          <>
+            <FilterBar
+              search={search}
+              onSearchChange={setSearch}
+              statusFilter={statusFilter}
+              onStatusChange={setStatusFilter}
+              categoryFilter={categoryFilter}
+              onCategoryChange={setCategoryFilter}
+              priorityFilter={priorityFilter}
+              onPriorityChange={setPriorityFilter}
+              categories={categories}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              hasActiveFilters={hasActiveFilters}
+              onClearFilters={clearFilters}
+              filteredCount={filteredProjects.length}
+              totalCount={projects.length}
+            />
+
+            {filteredProjects.length === 0 ? (
+              <div className="bd-card p-8 text-center space-y-3">
+                <p className="text-sm text-zinc-300">
+                  Ningún proyecto coincide con los filtros actuales.
+                </p>
+                <button type="button" onClick={clearFilters} className="bd-btn-secondary text-xs">
+                  Limpiar filtros
+                </button>
+              </div>
+            ) : viewMode === 'grid' ? (
+              <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {filteredProjects.map((project) => (
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                    viewMode="grid"
+                    onOpenDetail={(p) => setSelectedProjectId(p.id)}
+                    onEdit={(p) => {
+                      setEditingProject(p);
+                      setFormModalOpen(true);
+                    }}
+                    onDelete={handleDeleteProject}
+                  />
+                ))}
+              </section>
+            ) : (
+              <section className="space-y-2.5">
+                {filteredProjects.map((project) => (
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                    viewMode="list"
+                    onOpenDetail={(p) => setSelectedProjectId(p.id)}
+                    onEdit={(p) => {
+                      setEditingProject(p);
+                      setFormModalOpen(true);
+                    }}
+                    onDelete={handleDeleteProject}
+                  />
+                ))}
+              </section>
+            )}
+          </>
+        )}
+      </main>
+
+      {/* Detail Modal (Subtasks + Prompt Base) */}
+      {selectedProject && (
+        <ProjectDetailModal
+          project={selectedProject}
+          onClose={() => setSelectedProjectId(null)}
+          onEditProject={(p) => {
+            setEditingProject(p);
+            setFormModalOpen(true);
+          }}
+          onDeleteProject={handleDeleteProject}
+          onStatusChange={handleStatusChange}
+          onSaveNotes={handleSaveNotes}
+          onAddSubtask={handleAddSubtask}
+          onToggleSubtask={handleToggleSubtask}
+          onDeleteSubtask={handleDeleteSubtask}
+        />
+      )}
+
+      {/* Create / Edit Modal */}
+      {formModalOpen && (
+        <ProjectFormModal
+          initialProject={editingProject}
+          onClose={() => {
+            setFormModalOpen(false);
+            setEditingProject(null);
+          }}
+          onSubmit={handleSaveProject}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;
