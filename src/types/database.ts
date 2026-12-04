@@ -22,6 +22,7 @@ export interface Project {
   github_url: string | null;
   live_url: string | null;
   gemini_chat_url: string | null;
+  description: string;
   notes_prompt: string;
   created_at: string;
   updated_at: string;
@@ -37,6 +38,7 @@ export interface ProjectFormValues {
   github_url: string;
   live_url: string;
   gemini_chat_url: string;
+  description: string;
   notes_prompt: string;
 }
 

@@ -45,6 +45,7 @@ function normalizeProject(raw: Project): Project {
   return {
     ...raw,
     stack: Array.isArray(raw.stack) ? raw.stack : [],
+    description: raw.description ?? '',
     notes_prompt: raw.notes_prompt ?? '',
     subtasks,
   };
@@ -182,6 +183,7 @@ export function App() {
           const haystack = [
             p.name,
             p.category,
+            p.description,
             p.notes_prompt,
             ...p.stack,
             ...p.subtasks.map((s) => s.title),
@@ -232,6 +234,7 @@ export function App() {
       github_url: values.github_url || null,
       live_url: values.live_url || null,
       gemini_chat_url: values.gemini_chat_url || null,
+      description: values.description,
       notes_prompt: values.notes_prompt,
     };
 
@@ -310,13 +313,25 @@ export function App() {
     void handlePriorityChange(project.id, getNextPriority(project.priority));
   }
 
+  async function handleSaveDescription(projectId: string, description: string) {
+    const { error } = await supabase
+      .from('projects')
+      .update({ description })
+      .eq('id', projectId);
+    if (error) {
+      setErrorBanner(getErrorMessage(error, 'No se pudo guardar la descripción.'));
+      return;
+    }
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, description } : p)));
+  }
+
   async function handleSaveNotes(projectId: string, notes_prompt: string) {
     const { error } = await supabase
       .from('projects')
       .update({ notes_prompt })
       .eq('id', projectId);
     if (error) {
-      setErrorBanner(error.message);
+      setErrorBanner(getErrorMessage(error, 'No se pudo guardar el prompt base.'));
       return;
     }
     setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, notes_prompt } : p)));
@@ -543,6 +558,7 @@ export function App() {
           onDeleteProject={handleDeleteProject}
           onStatusChange={handleStatusChange}
           onPriorityChange={handlePriorityChange}
+          onSaveDescription={handleSaveDescription}
           onSaveNotes={handleSaveNotes}
           onAddSubtask={handleAddSubtask}
           onToggleSubtask={handleToggleSubtask}

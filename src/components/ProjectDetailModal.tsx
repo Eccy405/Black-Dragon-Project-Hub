@@ -6,11 +6,13 @@ import {
   Circle,
   Copy,
   ExternalLink,
+  FileText,
   FolderGit2,
   Pencil,
   Plus,
   Save,
   Sparkles,
+  Terminal,
   Trash2,
   X,
 } from 'lucide-react';
@@ -34,6 +36,7 @@ interface ProjectDetailModalProps {
   onDeleteProject: (project: Project) => void;
   onStatusChange: (projectId: string, status: ProjectStatus) => Promise<void>;
   onPriorityChange: (projectId: string, priority: ProjectPriority) => Promise<void>;
+  onSaveDescription: (projectId: string, description: string) => Promise<void>;
   onSaveNotes: (projectId: string, notes: string) => Promise<void>;
   onAddSubtask: (projectId: string, title: string) => Promise<void>;
   onToggleSubtask: (subtask: Subtask) => Promise<void>;
@@ -47,6 +50,7 @@ export function ProjectDetailModal({
   onDeleteProject,
   onStatusChange,
   onPriorityChange,
+  onSaveDescription,
   onSaveNotes,
   onAddSubtask,
   onToggleSubtask,
@@ -54,10 +58,17 @@ export function ProjectDetailModal({
 }: ProjectDetailModalProps) {
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [addingTask, setAddingTask] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<'description' | 'prompt'>('description');
+  const [description, setDescription] = useState(project.description);
+  const [savingDescription, setSavingDescription] = useState(false);
+  const [savedDescriptionFeedback, setSavedDescriptionFeedback] = useState(false);
+
   const [notes, setNotes] = useState(project.notes_prompt);
   const [savingNotes, setSavingNotes] = useState(false);
   const [savedNotesFeedback, setSavedNotesFeedback] = useState(false);
-  const [copied, setCopied] = useState(false);
+
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedProjectAi, setCopiedProjectAi] = useState(false);
   const aiCopyTimerRef = useRef<number | null>(null);
 
@@ -68,6 +79,10 @@ export function ProjectDetailModal({
       }
     };
   }, []);
+
+  useEffect(() => {
+    setDescription(project.description);
+  }, [project.id, project.description]);
 
   useEffect(() => {
     setNotes(project.notes_prompt);
@@ -86,6 +101,8 @@ export function ProjectDetailModal({
   const completedTasks = project.subtasks.filter((t) => t.is_completed).length;
   const progress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
   const isComplete = totalTasks > 0 && progress === 100;
+
+  const descriptionDirty = description !== project.description;
   const notesDirty = notes !== project.notes_prompt;
 
   async function handleAddTask(e: FormEvent) {
@@ -98,6 +115,17 @@ export function ProjectDetailModal({
       setNewTaskTitle('');
     } finally {
       setAddingTask(false);
+    }
+  }
+
+  async function handleSaveDescription() {
+    setSavingDescription(true);
+    try {
+      await onSaveDescription(project.id, description);
+      setSavedDescriptionFeedback(true);
+      setTimeout(() => setSavedDescriptionFeedback(false), 1800);
+    } finally {
+      setSavingDescription(false);
     }
   }
 
@@ -116,13 +144,13 @@ export function ProjectDetailModal({
     if (!notes.trim()) return;
     const ok = await copyTextToClipboard(notes);
     if (ok) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      setCopiedPrompt(true);
+      setTimeout(() => setCopiedPrompt(false), 1800);
     }
   }
 
   async function handleCopyProjectForAi() {
-    const context = buildProjectAiContext(project, notes);
+    const context = buildProjectAiContext(project, description, notes);
     const ok = await copyTextToClipboard(context);
     if (!ok) return;
 
@@ -160,7 +188,7 @@ export function ProjectDetailModal({
               {project.name}
             </h2>
 
-            {/* Smart Direct Links */}
+            {/* Smart Direct Links + Copy Project for AI */}
             <div className="flex items-center gap-2 flex-wrap pt-0.5">
               {project.github_url ? (
                 <a
@@ -212,6 +240,29 @@ export function ProjectDetailModal({
                   Chat de Gemini
                 </span>
               )}
+
+              <button
+                type="button"
+                onClick={handleCopyProjectForAi}
+                title="Copiar ficha completa del proyecto, subtareas, descripción y prompt base listo para Gemini o Antigravity"
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-medium px-3 py-1.5 transition-all active:scale-95 ${
+                  copiedProjectAi
+                    ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                    : 'bg-violet-500/15 hover:bg-violet-500/25 border-violet-500/50 hover:border-violet-400 text-violet-100'
+                }`}
+              >
+                {copiedProjectAi ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-300" />
+                    <span>¡Contexto copiado!</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5 text-violet-300" />
+                    <span>Copiar para IA</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
 
@@ -426,71 +477,63 @@ export function ProjectDetailModal({
             )}
           </section>
 
-          {/* Notes / Prompt Base Editor */}
+          {/* Separated Tabs: Descripción vs Prompt Base */}
           <section className="space-y-3 pt-1">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <h3 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-fuchsia-400" />
-                Notas / Prompt Base
-              </h3>
-              <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              {/* 1-click Tab Switcher */}
+              <div className="inline-flex items-center p-1 rounded-xl bg-black/50 border border-white/10">
                 <button
                   type="button"
-                  onClick={handleCopyProjectForAi}
-                  title="Copiar ficha completa del proyecto, subtareas y notas listo para Gemini o Antigravity"
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-medium px-3 py-1.5 transition-all active:scale-95 ${
-                    copiedProjectAi
-                      ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
-                      : 'bg-violet-500/15 hover:bg-violet-500/25 border-violet-500/50 hover:border-violet-400 text-violet-100'
+                  onClick={() => setActiveTab('description')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    activeTab === 'description'
+                      ? 'bg-white/10 text-zinc-100 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  {copiedProjectAi ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-300" />
-                      <span>¡Contexto copiado!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-3.5 h-3.5 text-violet-300" />
-                      <span>Copiar para IA</span>
-                    </>
+                  <FileText className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Descripción</span>
+                  {descriptionDirty && (
+                    <span
+                      title="Cambios sin guardar"
+                      className="w-1.5 h-1.5 rounded-full bg-amber-400"
+                    />
                   )}
                 </button>
 
                 <button
                   type="button"
-                  onClick={handleCopyPrompt}
-                  disabled={!notes.trim()}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-medium px-3 py-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
-                    copied
-                      ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
-                      : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/10 hover:border-white/20 text-zinc-200'
+                  onClick={() => setActiveTab('prompt')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    activeTab === 'prompt'
+                      ? 'bg-violet-500/20 text-violet-100 border border-violet-500/40 shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  {copied ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-300" />
-                      <span>¡Copiado!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5 text-violet-400" />
-                      <span>Copiar prompt</span>
-                    </>
+                  <Terminal className="w-3.5 h-3.5 text-fuchsia-400" />
+                  <span>Prompt Base</span>
+                  {notesDirty && (
+                    <span
+                      title="Cambios sin guardar"
+                      className="w-1.5 h-1.5 rounded-full bg-amber-400"
+                    />
                   )}
                 </button>
+              </div>
 
+              {/* Contextual Action Buttons */}
+              {activeTab === 'description' ? (
                 <button
                   type="button"
-                  onClick={handleSaveNotes}
-                  disabled={savingNotes || (!notesDirty && !savedNotesFeedback)}
+                  onClick={handleSaveDescription}
+                  disabled={savingDescription || (!descriptionDirty && !savedDescriptionFeedback)}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-medium px-3.5 py-1.5 transition-all disabled:opacity-45 disabled:cursor-not-allowed ${
-                    savedNotesFeedback
+                    savedDescriptionFeedback
                       ? 'bg-emerald-600 text-white'
                       : 'bg-gradient-to-b from-violet-500 to-violet-600 hover:from-violet-400 hover:to-violet-500 text-white'
                   }`}
                 >
-                  {savedNotesFeedback ? (
+                  {savedDescriptionFeedback ? (
                     <>
                       <Check className="w-3.5 h-3.5" />
                       <span>Guardado</span>
@@ -498,20 +541,78 @@ export function ProjectDetailModal({
                   ) : (
                     <>
                       <Save className="w-3.5 h-3.5" />
-                      <span>{savingNotes ? 'Guardando...' : 'Guardar notas'}</span>
+                      <span>{savingDescription ? 'Guardando...' : 'Guardar descripción'}</span>
                     </>
                   )}
                 </button>
-              </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyPrompt}
+                    disabled={!notes.trim()}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-medium px-3 py-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                      copiedPrompt
+                        ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                        : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/10 hover:border-white/20 text-zinc-200'
+                    }`}
+                  >
+                    {copiedPrompt ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-300" />
+                        <span>¡Copiado!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-violet-400" />
+                        <span>Copiar prompt</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSaveNotes}
+                    disabled={savingNotes || (!notesDirty && !savedNotesFeedback)}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-medium px-3.5 py-1.5 transition-all disabled:opacity-45 disabled:cursor-not-allowed ${
+                      savedNotesFeedback
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-gradient-to-b from-violet-500 to-violet-600 hover:from-violet-400 hover:to-violet-500 text-white'
+                    }`}
+                  >
+                    {savedNotesFeedback ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Guardado</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-3.5 h-3.5" />
+                        <span>{savingNotes ? 'Guardando...' : 'Guardar prompt'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
 
-            <textarea
-              rows={7}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Escribe aquí el prompt base para Gemini/Antigravity, notas de arquitectura, endpoints o ideas..."
-              className="bd-input font-mono text-xs sm:text-sm leading-relaxed resize-y"
-            />
+            {activeTab === 'description' ? (
+              <textarea
+                rows={6}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Describe qué hace el proyecto, sus mecánicas, objetivos y notas funcionales..."
+                className="bd-input text-sm leading-relaxed resize-y"
+              />
+            ) : (
+              <textarea
+                rows={7}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Escribe o pega aquí el prompt técnico base para Antigravity / Gemini..."
+                className="w-full bg-[#09090b] border border-violet-500/25 rounded-lg px-3.5 py-3 font-mono text-xs sm:text-sm text-zinc-200 placeholder-zinc-600 leading-relaxed resize-y focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500/40 transition-colors"
+              />
+            )}
           </section>
         </div>
       </div>

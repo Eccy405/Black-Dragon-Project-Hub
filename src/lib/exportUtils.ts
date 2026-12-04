@@ -78,9 +78,16 @@ export function exportProjectsToMarkdown(projects: Project[]) {
       }
     }
 
+    if (project.description.trim()) {
+      lines.push('');
+      lines.push('### Descripción del Proyecto');
+      lines.push('');
+      lines.push(project.description.trim());
+    }
+
     if (project.notes_prompt.trim()) {
       lines.push('');
-      lines.push('### Notas / Prompt Base');
+      lines.push('### Prompt Base');
       lines.push('');
       lines.push('```text');
       lines.push(project.notes_prompt.trim());

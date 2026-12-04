@@ -1,6 +1,10 @@
 import { PRIORITY_META, STATUS_META, type Project } from '../types/database';
 
-export function buildProjectAiContext(project: Project, currentNotes?: string): string {
+export function buildProjectAiContext(
+  project: Project,
+  currentDescription?: string,
+  currentNotesPrompt?: string,
+): string {
   const statusLabel = STATUS_META[project.status]?.label ?? project.status;
   const priorityLabel = PRIORITY_META[project.priority]?.label ?? project.priority;
   const stackText = project.stack.length > 0 ? project.stack.join(', ') : 'Por definir';
@@ -44,9 +48,13 @@ export function buildProjectAiContext(project: Project, currentNotes?: string): 
     }
   }
 
-  const resolvedNotes = (currentNotes ?? project.notes_prompt).trim();
-  lines.push('', '## Descripción / Notas y Prompt Base');
-  lines.push(resolvedNotes || 'Sin notas registradas.');
+  const resolvedDescription = (currentDescription ?? project.description).trim();
+  lines.push('', '## Descripción del Proyecto');
+  lines.push(resolvedDescription || 'Sin descripción registrada.');
+
+  const resolvedPrompt = (currentNotesPrompt ?? project.notes_prompt).trim();
+  lines.push('', '## Prompt Base');
+  lines.push(resolvedPrompt || 'Sin prompt base registrado.');
 
   lines.push(
     '',

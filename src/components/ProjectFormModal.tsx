@@ -25,6 +25,7 @@ export function ProjectFormModal({ initialProject, onClose, onSubmit }: ProjectF
   const [githubUrl, setGithubUrl] = useState(initialProject?.github_url ?? '');
   const [liveUrl, setLiveUrl] = useState(initialProject?.live_url ?? '');
   const [geminiChatUrl, setGeminiChatUrl] = useState(initialProject?.gemini_chat_url ?? '');
+  const [description, setDescription] = useState(initialProject?.description ?? '');
   const [notesPrompt, setNotesPrompt] = useState(initialProject?.notes_prompt ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +63,7 @@ export function ProjectFormModal({ initialProject, onClose, onSubmit }: ProjectF
         github_url: githubUrl.trim(),
         live_url: liveUrl.trim(),
         gemini_chat_url: geminiChatUrl.trim(),
+        description,
         notes_prompt: notesPrompt,
       });
       onClose();
@@ -227,14 +229,27 @@ export function ProjectFormModal({ initialProject, onClose, onSubmit }: ProjectF
 
           <div>
             <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-              Notas / Prompt Base
+              Descripción del proyecto
             </label>
             <textarea
-              rows={4}
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Resumen claro de qué hace la app, qué problema resuelve y su objetivo principal..."
+              className="bd-input text-sm leading-relaxed resize-y"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+              Prompt Base (Opcional)
+            </label>
+            <textarea
+              rows={5}
               value={notesPrompt}
               onChange={(e) => setNotesPrompt(e.target.value)}
-              placeholder="Describe la idea, requisitos clave o pega el prompt base..."
-              className="bd-input font-mono text-xs leading-relaxed resize-y"
+              placeholder="Pega aquí el prompt técnico para Antigravity / Gemini, arquitectura o instrucciones de generación..."
+              className="bd-input bg-[#09090b] font-mono text-xs leading-relaxed resize-y"
             />
           </div>
 

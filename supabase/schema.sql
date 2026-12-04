@@ -25,10 +25,15 @@ create table if not exists public.projects (
   github_url text,
   live_url text,
   gemini_chat_url text,
+  description text not null default '',
   notes_prompt text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Migración idempotente por si la tabla ya existía sin `description`
+alter table public.projects
+  add column if not exists description text not null default '';
 
 -- Índices para consultas rápidas por usuario y filtros
 create index if not exists idx_projects_user_id on public.projects(user_id);
@@ -74,6 +79,11 @@ create index if not exists idx_subtasks_position on public.subtasks(project_id, 
 -- ----------------------------------------------------------------------------
 alter table public.projects enable row level security;
 alter table public.subtasks enable row level security;
+
+-- Permisos base para usuarios autenticados (filtrados por RLS)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.projects to authenticated;
+grant select, insert, update, delete on public.subtasks to authenticated;
 
 -- Políticas para `projects`
 drop policy if exists "Users can view own projects" on public.projects;

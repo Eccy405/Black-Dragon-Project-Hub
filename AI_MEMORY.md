@@ -132,3 +132,33 @@ Registro cronológico de arquitectura, fases completadas, dependencias, decision
 ### Archivos Creados / Modificados
 - Creado: `src/utils/buildProjectAiContext.ts`
 - Modificados: `src/components/ProjectDetailModal.tsx`, `AI_MEMORY.md`
+
+---
+
+## [2026-12-04] Fase 7 — Separación de `description` y `notes_prompt` (Prompt Base)
+
+### Acciones Completadas
+- **Base de Datos y Tipos:**
+  - Actualizado `supabase/schema.sql` añadiendo `description text not null default ''` (con migración idempotente `alter table ... add column if not exists`) y permisos explícitos `GRANT` para el rol `authenticated`.
+  - Actualizados `Project` y `ProjectFormValues` en `src/types/database.ts` con `description: string` independiente de `notes_prompt: string`.
+- **Interfaz Separada:**
+  - `src/components/ProjectCard.tsx`: las tarjetas ahora muestran exclusivamente `project.description` recortada a 2 líneas (o `"Sin descripción"` en texto discreto si está vacía), sin mezclar el contenido del prompt.
+  - `src/components/ProjectFormModal.tsx`: separados los campos **Descripción del proyecto** (resumen funcional) y **Prompt Base (Opcional)** (`font-mono`, fondo `#09090b`).
+  - `src/components/ProjectDetailModal.tsx`: pestañas interactivas en 1 clic (**Descripción** y **Prompt Base**) con indicador de cambios sin guardar, guardado independiente con feedback `"Guardado"`, editor `font-mono` oscuro con botón dedicado **"Copiar prompt"**, y botón **"Copiar para IA"** en la cabecera del modal usando el estado en vivo de ambos campos.
+  - `src/App.tsx`: normalización, búsqueda, guardado (`handleSaveDescription`, `handleSaveNotes`) y persistencia en Supabase para `description` y `notes_prompt`.
+- **Utilidades de Contexto IA y Exportación:**
+  - `src/utils/buildAiContext.ts`: usa exclusivamente `project.description` (hasta 120 caracteres) como resumen corto del portafolio global.
+  - `src/utils/buildProjectAiContext.ts`: separa claramente `## Descripción del Proyecto` y `## Prompt Base`.
+  - `src/lib/exportUtils.ts`: exportación a Markdown incluye ambas secciones (`### Descripción del Proyecto` y `### Prompt Base`), además de exportarse ambos campos en JSON.
+
+### Archivos Modificados
+- `supabase/schema.sql`
+- `src/types/database.ts`
+- `src/components/ProjectCard.tsx`
+- `src/components/ProjectFormModal.tsx`
+- `src/components/ProjectDetailModal.tsx`
+- `src/App.tsx`
+- `src/utils/buildAiContext.ts`
+- `src/utils/buildProjectAiContext.ts`
+- `src/lib/exportUtils.ts`
+- `AI_MEMORY.md`

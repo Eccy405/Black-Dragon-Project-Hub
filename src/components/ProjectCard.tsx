@@ -306,10 +306,12 @@ export function ProjectCard({
           <h3 className="text-base sm:text-lg font-bold text-zinc-100 group-hover:text-white transition-colors leading-snug">
             {project.name}
           </h3>
-          {project.notes_prompt && (
+          {project.description.trim() ? (
             <p className="text-xs text-zinc-400 mt-1.5 line-clamp-2 leading-relaxed">
-              {project.notes_prompt}
+              {project.description}
             </p>
+          ) : (
+            <p className="text-xs text-zinc-600 italic mt-1.5">Sin descripción</p>
           )}
         </div>
 

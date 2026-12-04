@@ -27,7 +27,7 @@ export function buildAiContext(projects: Project[]): string {
       `- **${project.name}** | Categoría: ${project.category} | Estado: ${statusLabel} | Prioridad: ${priorityLabel} | Stack: ${stackText} | Avance: ${completedTasks}/${totalTasks} subtareas`,
     );
 
-    const summary = summarizeNote(project.notes_prompt, 120);
+    const summary = summarizeNote(project.description, 120);
     if (summary) {
       lines.push(`  Resumen: ${summary}`);
     }
