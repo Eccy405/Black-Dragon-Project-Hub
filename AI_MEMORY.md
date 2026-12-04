@@ -60,3 +60,21 @@ Registro cronológico de arquitectura, fases completadas, dependencias, decision
 ### Acciones Completadas
 - Agregada función `getErrorMessage` en `src/App.tsx` (y extracción de `message` en `src/components/ProjectFormModal.tsx`) porque los objetos `PostgrestError` de Supabase no heredan de `Error` (`err instanceof Error` devolvía `false` y mostraba el mensaje genérico `"Error al cargar proyectos."`).
 - Ahora el banner muestra el código, mensaje, detalles y sugerencia exacta devuelta por Supabase/PostgREST.
+
+---
+
+## [2026-12-04] Fase 3 — Eliminación del Backlog Precargado (Seed) y Estado Vacío Limpio
+
+### Acciones Completadas
+- Eliminado archivo seed `src/data/initialBacklog.ts` (y carpeta vacía `src/data/`) con los proyectos de ejemplo precargados.
+- Eliminado `src/components/EmptyBacklogState.tsx` y creado `src/components/EmptyProjectsState.tsx` con un estado vacío limpio y botón principal **"+ Crear Proyecto"** sin mencionar ni ofrecer plantillas o ejemplos precargados.
+- Limpiado `src/App.tsx`: eliminados import de `INITIAL_BACKLOG`, estado `loadingBacklog` y función `handleLoadInitialBacklog`.
+- Actualizado `README.md` para reflejar la estructura actual sin backlog precargado.
+
+### Archivos Modificados / Eliminados
+- Eliminados: `src/data/initialBacklog.ts`, `src/components/EmptyBacklogState.tsx`
+- Creado: `src/components/EmptyProjectsState.tsx`
+- Modificados: `src/App.tsx`, `README.md`, `AI_MEMORY.md`
+
+### Verificación
+- `npm run build` (`tsc && vite build`) ejecutado sin errores ni variables sin usar.

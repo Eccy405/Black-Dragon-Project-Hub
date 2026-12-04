@@ -2,14 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
-import { EmptyBacklogState } from './components/EmptyBacklogState';
+import { EmptyProjectsState } from './components/EmptyProjectsState';
 import { FilterBar, type ViewMode } from './components/FilterBar';
 import { Header } from './components/Header';
 import { ProjectCard } from './components/ProjectCard';
 import { ProjectDetailModal } from './components/ProjectDetailModal';
 import { ProjectFormModal } from './components/ProjectFormModal';
 import { StatsBar } from './components/StatsBar';
-import { INITIAL_BACKLOG } from './data/initialBacklog';
 import { exportProjectsToJson, exportProjectsToMarkdown } from './lib/exportUtils';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import {
@@ -54,7 +53,6 @@ export function App() {
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
-  const [loadingBacklog, setLoadingBacklog] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   // Filters & view state
@@ -364,68 +362,6 @@ export function App() {
     }
   }
 
-  async function handleLoadInitialBacklog() {
-    if (!session?.user) return;
-    setLoadingBacklog(true);
-    setErrorBanner(null);
-
-    try {
-      const userId = session.user.id;
-      const rows = INITIAL_BACKLOG.map((item) => ({
-        user_id: userId,
-        name: item.name,
-        category: item.category,
-        status: item.status,
-        priority: item.priority,
-        stack: item.stack,
-        notes_prompt: item.notes_prompt,
-      }));
-
-      const { data: insertedProjects, error: projError } = await supabase
-        .from('projects')
-        .insert(rows)
-        .select('id, name');
-
-      if (projError) throw projError;
-
-      if (insertedProjects && insertedProjects.length > 0) {
-        const subtaskRows: Array<{
-          project_id: string;
-          user_id: string;
-          title: string;
-          is_completed: boolean;
-          position: number;
-        }> = [];
-
-        for (const inserted of insertedProjects) {
-          const seed = INITIAL_BACKLOG.find((b) => b.name === inserted.name);
-          if (seed) {
-            seed.subtasks.forEach((title, idx) => {
-              subtaskRows.push({
-                project_id: inserted.id,
-                user_id: userId,
-                title,
-                is_completed: false,
-                position: idx,
-              });
-            });
-          }
-        }
-
-        if (subtaskRows.length > 0) {
-          const { error: subError } = await supabase.from('subtasks').insert(subtaskRows);
-          if (subError) throw subError;
-        }
-      }
-
-      await fetchProjects(false);
-    } catch (err) {
-      setErrorBanner(getErrorMessage(err, 'Error al cargar el Backlog Inicial.'));
-    } finally {
-      setLoadingBacklog(false);
-    }
-  }
-
   if (authLoading) {
     return (
       <div className="min-h-screen bg-[#09090b] flex items-center justify-center">
@@ -481,10 +417,8 @@ export function App() {
             <span>Sincronizando proyectos...</span>
           </div>
         ) : projects.length === 0 ? (
-          <EmptyBacklogState
-            loadingBacklog={loadingBacklog}
-            onLoadInitialBacklog={handleLoadInitialBacklog}
-            onCreateManual={() => {
+          <EmptyProjectsState
+            onCreateProject={() => {
               setEditingProject(null);
               setFormModalOpen(true);
             }}

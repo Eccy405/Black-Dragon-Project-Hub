@@ -9,7 +9,6 @@ Aplicación web personal de gestión de proyectos, ideas de apps y tareas de des
 - **Tablero Dual (Tarjetas y Lista):** CRUD completo con sincronización en tiempo real entre dispositivos.
 - **Accesos Directos por Proyecto:** Botones rápidos hacia el repositorio de **GitHub**, **App Desplegada** y **Chat de Gemini**.
 - **Subtareas y Prompt Base:** Checklist interactivo con barra de progreso automática (`% completado`) y editor de Notas / Prompt Base con botón de copiado rápido.
-- **Backlog Inicial Automático:** Botón opcional para poblar ideas iniciales cuando la cuenta está vacía.
 - **Filtros, Búsqueda y Contadores:** Resumen superior (Total, En desarrollo, Desplegadas) y filtros combinables por estado, categoría, prioridad y texto.
 - **Respaldo Local Bajo Demanda:** Exportación en un clic a **JSON** y **Markdown (`.md`)**.
 
@@ -32,9 +31,7 @@ src/
 │   ├── ProjectCard.tsx       # Tarjeta y fila de lista con accesos directos
 │   ├── ProjectDetailModal.tsx# Checklist de subtareas + editor de Prompt Base
 │   ├── ProjectFormModal.tsx  # Crear / editar proyecto
-│   └── EmptyBacklogState.tsx # Carga rápida del Backlog Inicial
-├── data/
-│   └── initialBacklog.ts     # Ideas iniciales precargables
+│   └── EmptyProjectsState.tsx# Estado vacío limpio para cuentas sin proyectos
 ├── lib/
 │   ├── supabase.ts           # Cliente Supabase y validación de entorno
 │   └── exportUtils.ts        # Exportación a JSON y Markdown
