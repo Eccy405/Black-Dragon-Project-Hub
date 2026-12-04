@@ -152,13 +152,3 @@ export const PRIORITY_META: Record<
     order: 2,
   },
 };
-
-export const DEFAULT_CATEGORIES = [
-  'Utilidades y Redes',
-  'Productividad',
-  'Juegos',
-  'Ciberseguridad',
-  'IA y Automatización',
-  'Web / SaaS',
-  'General',
-];

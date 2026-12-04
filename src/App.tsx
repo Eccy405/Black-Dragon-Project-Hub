@@ -9,6 +9,7 @@ import { ProjectCard } from './components/ProjectCard';
 import { ProjectDetailModal } from './components/ProjectDetailModal';
 import { ProjectFormModal } from './components/ProjectFormModal';
 import { StatsBar } from './components/StatsBar';
+import { PROJECT_CATEGORIES } from './constants/categories';
 import { exportProjectsToJson, exportProjectsToMarkdown } from './lib/exportUtils';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { buildAiContext, copyTextToClipboard } from './utils/buildAiContext';
@@ -20,7 +21,6 @@ import {
   type FilterState,
 } from './utils/filterUrl';
 import {
-  DEFAULT_CATEGORIES,
   PRIORITY_META,
   getNextPriority,
   getNextStatus,
@@ -196,7 +196,7 @@ export function App() {
   }, [session?.user, fetchProjects]);
 
   const categories = useMemo(() => {
-    const set = new Set<string>(DEFAULT_CATEGORIES);
+    const set = new Set<string>(PROJECT_CATEGORIES);
     projects.forEach((p) => {
       if (p.category) set.add(p.category);
     });

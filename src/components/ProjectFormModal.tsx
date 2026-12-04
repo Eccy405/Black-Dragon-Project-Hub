@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
+import { PROJECT_CATEGORIES } from '../constants/categories';
 import {
-  DEFAULT_CATEGORIES,
   PRIORITY_META,
   STATUS_META,
   type Project,
@@ -18,7 +18,12 @@ interface ProjectFormModalProps {
 
 export function ProjectFormModal({ initialProject, onClose, onSubmit }: ProjectFormModalProps) {
   const [name, setName] = useState(initialProject?.name ?? '');
-  const [category, setCategory] = useState(initialProject?.category ?? DEFAULT_CATEGORIES[0]);
+  const [category, setCategory] = useState(initialProject?.category ?? PROJECT_CATEGORIES[0]);
+  const legacyCategory =
+    initialProject?.category &&
+    !(PROJECT_CATEGORIES as readonly string[]).includes(initialProject.category)
+      ? initialProject.category
+      : null;
   const [status, setStatus] = useState<ProjectStatus>(initialProject?.status ?? 'idea');
   const [priority, setPriority] = useState<ProjectPriority>(initialProject?.priority ?? 'medium');
   const [stackInput, setStackInput] = useState(initialProject?.stack.join(', ') ?? '');
@@ -56,7 +61,7 @@ export function ProjectFormModal({ initialProject, onClose, onSubmit }: ProjectF
     try {
       await onSubmit({
         name: name.trim(),
-        category: category.trim() || 'General',
+        category: category.trim() || PROJECT_CATEGORIES[0],
         status,
         priority,
         stack: parsedStack,
@@ -127,19 +132,20 @@ export function ProjectFormModal({ initialProject, onClose, onSubmit }: ProjectF
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-zinc-400 mb-1.5">Categoría</label>
-              <input
-                type="text"
-                list="bd-categories"
+              <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                placeholder="Utilidades y Redes"
                 className="bd-input"
-              />
-              <datalist id="bd-categories">
-                {DEFAULT_CATEGORIES.map((c) => (
-                  <option key={c} value={c} />
+              >
+                {legacyCategory && (
+                  <option value={legacyCategory}>{legacyCategory} (actual)</option>
+                )}
+                {PROJECT_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
                 ))}
-              </datalist>
+              </select>
             </div>
 
             <div>

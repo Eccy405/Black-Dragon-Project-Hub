@@ -293,14 +293,14 @@ export function ProjectCard({
   return (
     <article
       onClick={() => onOpenDetail(project)}
-      className="bd-card bd-card-hover relative overflow-hidden p-4 sm:p-5 cursor-pointer flex flex-col justify-between gap-4 group"
+      className="bd-card bd-card-hover relative overflow-hidden p-4 sm:p-5 cursor-pointer flex flex-col h-full group"
     >
       {/* Dynamic Top Status Accent Line */}
       <div
         className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${statusInfo.accentBarClass}`}
       />
 
-      <div className="space-y-3 pt-0.5">
+      <div className="flex flex-col flex-1 min-w-0 space-y-3 pt-0.5">
         {/* Top Row: Interactive Status & Priority Pills + Actions */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -331,16 +331,16 @@ export function ProjectCard({
           </div>
         </div>
 
-        {/* Title & Category */}
-        <div>
+        {/* Category, Title & Description */}
+        <div className="min-w-0">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onSelectCategory(project.category);
             }}
-            title={`Filtrar por categoría: ${project.category}`}
-            className={`text-[11px] uppercase tracking-wider font-semibold mb-1 inline-flex items-center rounded transition-colors cursor-pointer ${
+            title={`${project.category} — Clic para filtrar por esta categoría`}
+            className={`block max-w-full truncate text-left text-[11px] uppercase tracking-wider font-semibold mb-1 rounded transition-colors cursor-pointer ${
               activeCategory === project.category
                 ? 'text-violet-200 underline underline-offset-4 decoration-violet-400'
                 : 'text-violet-400/90 hover:text-violet-300 hover:underline underline-offset-4'
@@ -348,51 +348,68 @@ export function ProjectCard({
           >
             {project.category}
           </button>
-          <h3 className="text-base sm:text-lg font-bold text-zinc-100 group-hover:text-white transition-colors leading-snug">
+
+          <h3
+            title={project.name}
+            className="text-base sm:text-lg font-bold text-zinc-100 group-hover:text-white transition-colors leading-snug line-clamp-2 min-h-[2.75rem]"
+          >
             {project.name}
           </h3>
+
           {project.description.trim() ? (
-            <p className="text-xs text-zinc-400 mt-1.5 line-clamp-2 leading-relaxed">
+            <p className="text-xs text-zinc-400 mt-1.5 line-clamp-2 leading-relaxed min-h-[2.45rem]">
               {project.description}
             </p>
           ) : (
-            <p className="text-xs text-zinc-600 italic mt-1.5">Sin descripción</p>
+            <p className="text-xs text-zinc-600 italic mt-1.5 leading-relaxed min-h-[2.45rem]">
+              Sin descripción
+            </p>
           )}
         </div>
 
-        {/* Stack */}
-        {project.stack.length > 0 && (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {project.stack.slice(0, 5).map((tech) => {
-              const isStackActive = activeStack.toLowerCase() === tech.toLowerCase();
-              return (
-                <button
-                  key={tech}
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectStack(tech);
-                  }}
-                  title={`Filtrar por tecnología: ${tech}`}
-                  className={`px-2 py-0.5 rounded-md border font-mono text-[11px] transition-colors cursor-pointer ${
-                    isStackActive
-                      ? 'bg-sky-500/20 border-sky-400/70 text-sky-200'
-                      : 'bg-white/[0.04] border-white/10 text-zinc-300 hover:border-violet-400/60 hover:bg-violet-500/15 hover:text-violet-200'
-                  }`}
+        {/* Compact Single-Row Stack */}
+        <div className="flex items-center gap-1.5 flex-nowrap overflow-hidden min-h-[1.625rem]">
+          {project.stack.length > 0 ? (
+            <>
+              {project.stack.slice(0, 3).map((tech) => {
+                const isStackActive = activeStack.toLowerCase() === tech.toLowerCase();
+                return (
+                  <button
+                    key={tech}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectStack(tech);
+                    }}
+                    title={`Filtrar por tecnología: ${tech}`}
+                    className={`px-2 py-0.5 rounded-md border font-mono text-[11px] truncate max-w-[130px] shrink-0 transition-colors cursor-pointer ${
+                      isStackActive
+                        ? 'bg-sky-500/20 border-sky-400/70 text-sky-200'
+                        : 'bg-white/[0.04] border-white/10 text-zinc-300 hover:border-violet-400/60 hover:bg-violet-500/15 hover:text-violet-200'
+                    }`}
+                  >
+                    {tech}
+                  </button>
+                );
+              })}
+              {project.stack.length > 3 && (
+                <span
+                  title={project.stack.slice(3).join(', ')}
+                  className="text-[11px] font-mono text-zinc-400 bg-white/[0.03] border border-white/10 px-1.5 py-0.5 rounded-md shrink-0"
                 >
-                  {tech}
-                </button>
-              );
-            })}
-            {project.stack.length > 5 && (
-              <span className="text-[11px] text-zinc-500">+{project.stack.length - 5}</span>
-            )}
-          </div>
-        )}
+                  +{project.stack.length - 3}
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="text-[11px] text-zinc-600 italic">Stack por definir</span>
+          )}
+        </div>
       </div>
 
-      {/* Bottom: Progress & Smart Links */}
-      <div className="space-y-3 pt-3 border-t border-white/[0.08]">
+      {/* Bottom: Progress & Smart Links (Always Pushed to Bottom) */}
+      <div className="mt-auto pt-4">
+        <div className="space-y-3 pt-3 border-t border-white/[0.08]">
         <div>
           <div className="flex items-center justify-between text-xs mb-1.5">
             <span className="inline-flex items-center gap-1.5 text-zinc-400">
@@ -425,6 +442,7 @@ export function ProjectCard({
 
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <QuickLinks project={project} />
+        </div>
         </div>
       </div>
     </article>

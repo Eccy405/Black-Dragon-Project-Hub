@@ -182,3 +182,22 @@ Registro cronológico de arquitectura, fases completadas, dependencias, decision
 ### Archivos Creados / Modificados
 - Creado: `src/utils/filterUrl.ts`
 - Modificados: `src/components/StatsBar.tsx`, `src/components/FilterBar.tsx`, `src/components/ProjectCard.tsx`, `src/App.tsx`, `AI_MEMORY.md`
+
+---
+
+## [2026-12-04] Fase 9 — Estandarización de Categorías y Uniformidad Visual de Tarjetas
+
+### Acciones Completadas
+- **Listado oficial de categorías (`src/constants/categories.ts`):**
+  - Creada la constante `PROJECT_CATEGORIES` con las 9 categorías oficiales del ecosistema (`Utilidades y Redes`, `Ciberseguridad`, `Multimedia y Streaming`, `Productividad y Gestión`, `Juegos y Simuladores`, `Sistemas Empresariales / TI`, `Automatización y Scripts`, `IA y Agentes`, `Móvil y PWA`).
+  - Eliminada la constante anterior `DEFAULT_CATEGORIES` en `src/types/database.ts`.
+  - Actualizado `src/components/ProjectFormModal.tsx`: reemplazado el input libre por un `<select>` con las 9 categorías oficiales; si se edita un proyecto con categoría heredada, se conserva temporalmente como opción `(actual)` para facilitar su migración.
+  - Actualizado `src/App.tsx`: el filtro de categorías combina `PROJECT_CATEGORIES` con cualquier categoría heredada aún presente en los proyectos cargados, sin duplicados.
+- **Uniformidad visual y alineación de tarjetas (`src/components/ProjectCard.tsx`):**
+  - Tarjetas del grid configuradas con `flex flex-col h-full` y bloque inferior (barra de subtareas + enlaces) fijado al fondo con `mt-auto`.
+  - Categoría en una sola línea con `truncate` y `title` completo; título limitado a `line-clamp-2 min-h-[2.75rem]`; descripción con `line-clamp-2 min-h-[2.45rem]` consistente incluso cuando muestra *"Sin descripción"*.
+  - Tags de stack en una sola fila compacta (`flex-nowrap overflow-hidden`, máximo 3 chips con `truncate max-w-[130px]` + indicador `+N`).
+
+### Archivos Creados / Modificados
+- Creado: `src/constants/categories.ts`
+- Modificados: `src/types/database.ts`, `src/components/ProjectFormModal.tsx`, `src/components/ProjectCard.tsx`, `src/App.tsx`, `AI_MEMORY.md`
