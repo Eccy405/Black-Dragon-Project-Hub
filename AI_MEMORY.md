@@ -104,3 +104,18 @@ Registro cronológico de arquitectura, fases completadas, dependencias, decision
 - `src/components/ProjectDetailModal.tsx`
 - `src/App.tsx`
 - `AI_MEMORY.md`
+
+---
+
+## [2026-12-04] Fase 5 — Botón "Copiar contexto para IA" en Header
+
+### Acciones Completadas
+- Creado `src/utils/buildAiContext.ts` con:
+  - `buildAiContext(projects)`: genera un prompt en Markdown limpio con el inventario completo de proyectos en memoria (categoría, estado, prioridad, stack, avance de subtareas y resumen corto de hasta 120 caracteres si tiene notas) listo para pegar en Gemini.
+  - `copyTextToClipboard(text)`: utiliza `navigator.clipboard.writeText()` con fallback seguro mediante `textarea` temporal.
+- Agregado el botón **"Copiar contexto IA"** (icono `Sparkles`, borde `border-violet-500/40`, `hover:bg-violet-500/15`, compacto en móvil, deshabilitado si no hay proyectos y feedback **"¡Copiado!"** durante 2 segundos) en `src/components/Header.tsx`.
+- Conectado en `src/App.tsx` pasando la lista completa `projects`.
+
+### Archivos Creados / Modificados
+- Creado: `src/utils/buildAiContext.ts`
+- Modificados: `src/components/Header.tsx`, `src/App.tsx`, `AI_MEMORY.md`

@@ -1,9 +1,11 @@
-import { Download, FileText, LogOut, Plus, Cloud } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Cloud, Download, FileText, LogOut, Plus, Sparkles } from 'lucide-react';
 
 interface HeaderProps {
   userEmail: string;
   projectCount: number;
   onNewProject: () => void;
+  onCopyAiContext: () => Promise<boolean>;
   onExportJson: () => void;
   onExportMarkdown: () => void;
   onSignOut: () => void;
@@ -13,12 +15,38 @@ export function Header({
   userEmail,
   projectCount,
   onNewProject,
+  onCopyAiContext,
   onExportJson,
   onExportMarkdown,
   onSignOut,
 }: HeaderProps) {
+  const [copiedAi, setCopiedAi] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  async function handleCopyAiClick() {
+    if (projectCount === 0) return;
+    const ok = await onCopyAiContext();
+    if (!ok) return;
+
+    setCopiedAi(true);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    timerRef.current = window.setTimeout(() => {
+      setCopiedAi(false);
+    }, 2000);
+  }
+
   return (
-    <header className="sticky top-0 z-30 bg-[#09090b]/90 backdrop-blur-md border-b border-[#272734]">
+    <header className="sticky top-0 z-30 bg-[#09090b]/90 backdrop-blur-md border-b border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
         {/* Brand */}
         <div className="flex items-center gap-3 min-w-0">
@@ -60,14 +88,47 @@ export function Header({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
+            onClick={handleCopyAiClick}
+            disabled={projectCount === 0}
+            aria-label={
+              projectCount === 0
+                ? 'Agrega al menos un proyecto para copiar el contexto para IA'
+                : 'Copiar contexto para IA'
+            }
+            title={
+              projectCount === 0
+                ? 'Agrega al menos un proyecto para copiar el contexto para IA'
+                : 'Copiar resumen de tus proyectos listo para pegar en Gemini'
+            }
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-medium px-2.5 sm:px-3 py-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+              copiedAi
+                ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-200'
+                : 'bg-[#121218] border-violet-500/40 hover:bg-violet-500/15 hover:border-violet-400/70 text-violet-200'
+            }`}
+          >
+            {copiedAi ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="hidden sm:inline">¡Copiado!</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+                <span className="hidden md:inline">Copiar contexto IA</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={onExportJson}
             disabled={projectCount === 0}
             title="Exportar respaldo en JSON"
             className="bd-btn-secondary px-2.5 sm:px-3 py-2 text-xs"
           >
             <Download className="w-3.5 h-3.5 text-violet-400" />
-            <span className="hidden md:inline">Exportar JSON</span>
-            <span className="md:hidden">JSON</span>
+            <span className="hidden lg:inline">Exportar JSON</span>
+            <span className="lg:hidden">JSON</span>
           </button>
 
           <button
@@ -78,8 +139,8 @@ export function Header({
             className="bd-btn-secondary px-2.5 sm:px-3 py-2 text-xs"
           >
             <FileText className="w-3.5 h-3.5 text-fuchsia-400" />
-            <span className="hidden md:inline">Exportar MD</span>
-            <span className="md:hidden">MD</span>
+            <span className="hidden lg:inline">Exportar MD</span>
+            <span className="lg:hidden">MD</span>
           </button>
 
           <button
@@ -95,10 +156,10 @@ export function Header({
             type="button"
             onClick={onSignOut}
             title="Cerrar sesión"
-            className="bd-btn-ghost border border-transparent hover:border-[#272734] px-2.5 py-2 text-xs text-zinc-400 hover:text-rose-300"
+            className="bd-btn-ghost border border-transparent hover:border-white/10 px-2.5 py-2 text-xs text-zinc-400 hover:text-rose-300"
           >
             <LogOut className="w-4 h-4" />
-            <span className="hidden lg:inline">Salir</span>
+            <span className="hidden xl:inline">Salir</span>
           </button>
         </div>
       </div>

@@ -11,6 +11,7 @@ import { ProjectFormModal } from './components/ProjectFormModal';
 import { StatsBar } from './components/StatsBar';
 import { exportProjectsToJson, exportProjectsToMarkdown } from './lib/exportUtils';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
+import { buildAiContext, copyTextToClipboard } from './utils/buildAiContext';
 import {
   DEFAULT_CATEGORIES,
   PRIORITY_META,
@@ -418,6 +419,10 @@ export function App() {
         onNewProject={() => {
           setEditingProject(null);
           setFormModalOpen(true);
+        }}
+        onCopyAiContext={async () => {
+          const contextText = buildAiContext(projects);
+          return copyTextToClipboard(contextText);
         }}
         onExportJson={() => exportProjectsToJson(projects)}
         onExportMarkdown={() => exportProjectsToMarkdown(projects)}
